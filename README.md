@@ -93,17 +93,19 @@ Options of the stage scripts (`--model`, `--families`, `--n_seeds`, `--layers`, 
 
 ## GPU queue
 
-No full stage has been run. The smoke test ran once on a 4,000-token Mess3 sequence: one chunked
-pass over all 32 layers took 29 s at a peak of 11.3 GB, and the chunked pass agreed with a single
-pass to a relative difference of 3e-3 in float16. The figures below are estimates scaled from that
-run.
+The runs reported under Results used the kernels of `flash-linear-attention` (with
+`triton-windows`) on one 24 GB GPU. The package `causal-conv1d` was not installed, so the
+convolutions of the linear-attention layers used the reference PyTorch implementation. The smoke
+test ran on one 20,000-token Mess3 sequence: one chunked pass over all 32 layers took 5 s at a peak
+of 11.7 GB, and the chunked pass agreed with a single pass to a relative difference of 2.8e-3 in
+float16.
 
-| Stage | Work | Estimated GPU-hours |
-|---|---|---|
-| collect, representative | 4 HMMs × 10 sequences of 20,000 tokens | 2 |
-| intervene, representative | 40 sequences × 32 layers × 3 values of k × 3 conditions × 4 edit rules | 3 to 5 |
-| collect, all | 40 HMMs × 10 sequences | 17 |
-| second model (Llama-3.2-3B, gated) | collect and intervene, representative | 4 to 6 |
+| Stage | Work | GPU time (h) | Source |
+|---|---|---|---|
+| collect, representative | 4 HMMs × 10 sequences of 20,000 tokens | 1.7 (156 s per sequence) | measured |
+| intervene, representative | 40 sequences × 32 layers × 3 values of k × 3 conditions × 4 edit rules | 2.1 (193 s per sequence) | measured |
+| collect, all | 40 HMMs × 10 sequences | 17 | estimated from the measured collect time |
+| second model (Llama-3.2-3B, gated) | collect and intervene, representative | 4 to 6 | estimated |
 
 ## Layout
 
@@ -123,11 +125,108 @@ tests/                CPU tests of the HMM, probe, and edit code
 
 ## Results
 
-To be filled from `results/Qwen3.5-4B/tables.md`.
+All values come from Qwen3.5-4B on the representative parametrization of each family, with 10
+sequences of 20,000 tokens per HMM (seeds 0 to 9) and the analysis on the last 5,000 positions.
+The tables are written by `python run.py --stage summarize` to `results/Qwen3.5-4B/tables.md`.
 
-| Family | KL model | KL 1-HMM | k* | Peak R² (random) | Paper | Held-out sequence | Paper | Shuffled control |
-|---|---|---|---|---|---|---|---|---|
-| Mess3 | | | | | 0.987 | | 0.977 | |
-| Arch | | | | | 0.908 | | 0.831 | |
-| Wing | | | | | 0.993 | | 0.986 | |
-| Strata | | | | | 0.995 | | 0.982 | |
+### Prediction and probes (C1, C2)
+
+KL is the Kullback-Leibler divergence, in nats, from the true next-token distribution to the
+prediction, averaged over the analysis window and then over the 10 sequences. The matched order k*
+is the number of past tokens at which the KL of the k-HMM baseline reaches the KL of the model,
+interpolated linearly between integer values of k, given as the median over the 10 sequences. R²
+is the coefficient of determination of the belief probe on held-out positions. A negative R² means
+that the probe predicts the held-out targets worse than their mean does. R² is averaged over the
+sequences at each layer, and the peak layer is the layer with the highest mean R² under the random
+split. The random split trains the probe on a random 20 percent of the window positions, and the
+contiguous split trains it on the first 20 percent. The held-out-sequence split scores the probe
+fit on the sequence with the previous seed, which gives 9 values per HMM. The contiguous and
+held-out-sequence columns are the maxima over layers of the mean R². The shuffled control fits the
+probe to the beliefs in permuted order, and the Dirichlet control fits it to beliefs drawn from a
+symmetric Dirichlet distribution. Both controls are scored at the peak layer under the random split.
+
+| Family | KL model (nats) | KL 1-HMM (nats) | k* (tokens) | Peak layer | R² random | Paper | R² contiguous | Paper | R² held-out sequence | Paper | R² shuffled | R² Dirichlet |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mess3 | 0.0179 | 0.1753 | 4.26 | 31 | 0.982 | 0.987 | 0.976 | 0.982 | 0.974 | 0.977 | -2.279 | -2.268 |
+| Arch | 0.0172 | 0.0791 | 9.03 | 18 | 0.827 | 0.908 | 0.647 | 0.848 | 0.635 | 0.831 | -1.989 | -1.946 |
+| Wing | 0.0095 | 0.0789 | 5.72 | 19 | 0.993 | 0.993 | 0.980 | 0.987 | 0.983 | 0.986 | -6.236 | -6.070 |
+| Strata | 0.0136 | 0.0775 | 4.81 | 2 | 0.984 | 0.995 | 0.969 | 0.989 | 0.964 | 0.982 | -10.060 | -10.416 |
+
+The paper values are from Table 3 of the paper for Qwen3.5-4B and are medians over the 10
+parametrizations of each family. The values of this repository come from the representative
+parametrization alone, with 10 sequences each, so each pair in the table compares two different
+statistics. The comparison for Arch, 0.827 against 0.908 under the random split and 0.635 against
+0.831 under the held-out-sequence split, is therefore a comparison of one parametrization with the
+median of ten.
+
+On this evidence the criterion of C1 is met for all four families. The KL of the model is below
+the 1-HMM KL by a factor of 4.6 (Arch) to 9.8 (Mess3), and the matched orders lie between 4.3 and
+9.0 tokens. The paper reports matched orders for Qwen3.5-9B only. The criterion of C2 is met for
+Mess3, Wing, and Strata, whose peak R² under the random split lies within 0.03 of the paper value
+(differences of -0.005, 0.000, and -0.011). The criterion is not met for Arch (difference of
+-0.081). The control R² is below 0.1 for all four families, with values between -10.4 and -1.9.
+
+The R² under the random split is high already at layer 0, the output of the first decoder block.
+At this layer it is 0.974 for Mess3 (0.968 to 0.978 over the 10 sequences) and 0.950 for Strata
+(0.938 to 0.956), against peak values of 0.982 and 0.984. For these two HMMs a large part of the
+belief is therefore predictable from a representation that one block computes from the embeddings
+of recent tokens. Under the contiguous split the mean R² at layer 0 is 0.721 for Mess3 and -0.765
+for Strata. The k-suffix probes of Section 6 (a) of the paper are not reproduced.
+
+![Mean R² by layer](results/Qwen3.5-4B/figures/r2_by_layer.png)
+
+The figure `results/Qwen3.5-4B/figures/r2_by_layer.png` shows the mean R² under the random split against the layer
+for each family.
+
+![KL against k](results/Qwen3.5-4B/figures/kl_vs_k.png)
+
+The figure `results/Qwen3.5-4B/figures/kl_vs_k.png` shows the KL of the k-HMM baseline against k from 0 to 12 for
+each family, with the KL of the model as a dotted horizontal line of the same color.
+
+### Interventions (C3, extension)
+
+Each edit changes the residual stream at one layer over the last k = 10 positions of the sequence.
+The target beliefs at these positions come from a donor sequence, the sequence with the next seed.
+The past-consistent target is the true belief at position N - k, with N the last position of the sequence, updated over the last k tokens of
+the donor. The past-inconsistent target is the sequence of beliefs of the donor itself at the same
+positions. The random target is drawn from a symmetric Dirichlet distribution. KL to target is the
+KL from the next-token distribution of the target belief to the prediction of the edited model, and
+KL to true is the KL from the true next-token distribution to the same prediction. For the random
+condition, KL to target is computed against the past-inconsistent target. The prediction is
+measured at the last position of each sequence. Each row averages 440 values (40 sequences × 11
+layers, layers 21 to 31). The standard error (SE) is computed over these 440 values, which are not
+independent across the layers of one sequence. The rules probe_dir and random_dir are the edits of
+the extension, at the norm of the steering edit.
+
+| Rule | Condition | KL to target (nats) | SE (nats) | KL to true (nats) | SE (nats) |
+|---|---|---|---|---|---|
+| patch | past-consistent | 0.0085 | 0.0004 | 0.3200 | 0.0185 |
+| patch | past-inconsistent | 0.0079 | 0.0004 | 0.3496 | 0.0187 |
+| patch | random | 0.1896 | 0.0108 | 0.1914 | 0.0095 |
+| steer | past-consistent | 0.0183 | 0.0019 | 0.2912 | 0.0176 |
+| steer | past-inconsistent | 0.0183 | 0.0017 | 0.3175 | 0.0170 |
+| steer | random | 0.2347 | 0.0127 | 0.1597 | 0.0078 |
+| probe_dir | past-consistent | 0.3482 | 0.0234 | 0.0215 | 0.0016 |
+| probe_dir | past-inconsistent | 0.3671 | 0.0229 | 0.0219 | 0.0017 |
+| probe_dir | random | 0.3907 | 0.0249 | 0.0217 | 0.0017 |
+| random_dir | past-consistent | 0.3841 | 0.0263 | 0.0207 | 0.0015 |
+| random_dir | past-inconsistent | 0.4012 | 0.0259 | 0.0212 | 0.0016 |
+| random_dir | random | 0.4005 | 0.0254 | 0.0199 | 0.0015 |
+| none (unedited) | | | | 0.0191 | |
+
+Patching and steering give a KL to target below the KL to true for both past conditions, with
+0.008 to 0.018 nats to the target against 0.29 to 0.35 nats to the true distribution. The random
+control gives no such drop. Under patching its KL to target is 0.190 and its KL to true is 0.191, a
+difference smaller than one SE. Under steering its KL to target, 0.235, is above its KL to true,
+0.160. On this evidence the criterion of C3 is met.
+
+The probe_dir and random_dir edits leave the KL to the true distribution at 0.020 to 0.022 nats
+for all three conditions, close to the unedited value of 0.019 nats, on this evidence of 40
+sequences with one measurement position each. The change of the probe readout under the probe_dir
+edit was not measured.
+
+![KL of the edited model by layer](results/Qwen3.5-4B/figures/edits_by_layer.png)
+
+The figure `results/Qwen3.5-4B/figures/edits_by_layer.png` shows, for patching and steering at k = 10, the KL to the
+target (solid) and to the true distribution (dotted) against the layer of the edit for each
+condition, with the unedited KL as a black dotted line.
