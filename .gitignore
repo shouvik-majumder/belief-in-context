@@ -1,7 +1,8 @@
 results/**
 !results/**/
-!results/**/tables.md
+!results/**/tables_report.md
 !results/**/figures/**
 __pycache__/
 *.pyc
 .pytest_cache/
+logs/

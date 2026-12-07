@@ -89,3 +89,23 @@ def test_targets_shapes_and_consistency():
     # Continuing from the donor's own earlier belief reproduces the donor's beliefs.
     np.testing.assert_allclose(targets(T, Bb, b, Bb, 50, 5, np.random.default_rng(0))["past_consistent"],
                                Bb[46:51], atol=1e-12)
+
+
+def test_blocked_folds_leave_gap():
+    from bic.probes import blocked_folds
+    folds = blocked_folds(5000, 5, 100)
+    assert len(folds) == 5
+    for tr, te in folds:
+        assert len(np.intersect1d(tr, te)) == 0
+        d = np.abs(te[:, None] - tr[None, :]).min()
+        assert d > 100
+
+
+def test_blocked_r2_recovers_linear_map():
+    import torch
+    from bic.probes import blocked_folds, blocked_r2
+    rng = np.random.default_rng(0)
+    X = torch.as_tensor(rng.standard_normal((2000, 20)))
+    Y = X[:, :3] @ torch.as_tensor(rng.standard_normal((3, 3)))
+    score, P = blocked_r2(X, Y, blocked_folds(2000, 5, 50))
+    assert score > 0.999 and P.shape == Y.shape

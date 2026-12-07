@@ -19,8 +19,8 @@ belief and of the true belief. The target beliefs are
     random             draws from a symmetric Dirichlet distribution, scored against the
                        past-inconsistent target
 
-The donor is the sequence with the next seed. One measurement position per sequence is used, as in
-the paper. The extension of this repository adds two edit rules at the norm of the steering edit:
+The donor is the sequence with the next seed. The paper uses one measurement position per sequence,
+and scripts/02_intervene.py uses three by default. The extension of this repository adds two edit rules at the norm of the steering edit:
 
     probe_dir  the same change of decoded belief, applied along the rows of the pseudo-inverse of
                the encoder (the minimum-norm edit that moves the probe readout), rescaled to the

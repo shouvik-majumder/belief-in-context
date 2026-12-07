@@ -70,9 +70,10 @@ def emission_matrix(T: np.ndarray) -> np.ndarray:
     return T.sum(axis=2).T
 
 
-def sample(T: np.ndarray, n: int, seed: int) -> np.ndarray:
+def sample(T: np.ndarray, n: int, seed: int, return_states: bool = False):
     """A token sequence of length n. The first state is drawn from the stationary distribution, then
-    each step draws a token from the current state and the next state given that token."""
+    each step draws a token from the current state and the next state given that token. With
+    return_states, also the hidden state in which each token was emitted (same random draws)."""
     rng = np.random.default_rng(seed)
     n_tokens, n_states, _ = T.shape
     flat = T.transpose(1, 0, 2).reshape(n_states, n_tokens * n_states)
@@ -81,10 +82,12 @@ def sample(T: np.ndarray, n: int, seed: int) -> np.ndarray:
     draws = rng.random(n)
     cum = np.cumsum(flat, axis=1)
     tokens = np.empty(n, dtype=np.int64)
+    states = np.empty(n, dtype=np.int64)
     for t in range(n):
+        states[t] = state
         idx = min(int(np.searchsorted(cum[state], draws[t], side="right")), flat.shape[1] - 1)
         tokens[t], state = divmod(idx, n_states)
-    return tokens
+    return (tokens, states) if return_states else tokens
 
 
 def beliefs(T: np.ndarray, tokens: np.ndarray, prior: np.ndarray | None = None) -> np.ndarray:

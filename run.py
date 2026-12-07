@@ -1,12 +1,12 @@
 """Entry point. Runs the stages of the reproduction in order for one model.
 
     python run.py --model Qwen/Qwen3.5-4B --stage all
-    python run.py --stage collect --scope all          # all 40 HMMs instead of the 4 representatives
+    python run.py --stage collect --scope rest         # the other 36 HMMs
     python run.py --stage smoke                        # pipeline check on one short sequence
 
 Stages: smoke (scripts/00_smoke.py), collect (01_collect.py), intervene (02_intervene.py),
-summarize (03_summarize.py), all (collect, intervene, summarize). Options other than --stage are
-passed to the stage scripts.
+figures (04_figures.py), all (collect, intervene, figures). Options other than --stage are passed
+to the stage scripts.
 """
 import argparse
 import importlib.util
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-STAGES = {"collect": "01_collect", "intervene": "02_intervene", "summarize": "03_summarize"}
+STAGES = {"collect": "01_collect", "intervene": "02_intervene", "figures": "04_figures"}
 
 
 def load(name: str):
@@ -33,10 +33,10 @@ def main():
         load("00_smoke")
         return
     order = list(STAGES) if args.stage == "all" else [args.stage]
-    summarize_args = [a for i, a in enumerate(rest)
+    figure_args = [a for i, a in enumerate(rest)
                       if a in ("--model", "--out") or (i > 0 and rest[i - 1] in ("--model", "--out"))]
     for stage in order:
-        load(STAGES[stage]).main(summarize_args if stage == "summarize" else rest)
+        load(STAGES[stage]).main(figure_args if stage == "figures" else rest)
 
 
 if __name__ == "__main__":

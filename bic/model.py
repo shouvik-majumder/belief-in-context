@@ -73,9 +73,11 @@ class LM:
         return acts, (torch.cat(final) if final else None), cache
 
     @torch.no_grad()
-    def tail(self, ids: torch.Tensor, cache, edit=None) -> torch.Tensor:
+    def tail(self, ids: torch.Tensor, cache, edit=None, read_layers=None, read=None) -> torch.Tensor:
         """Final hidden state at the last position after a pass of `ids` on a copy of `cache`.
-        `edit` is (layer, rows, fn): fn(h_rows) returns the new residual stream at `rows`."""
+        `edit` is (layer, rows, fn): fn(h_rows) returns the new residual stream at `rows`. When
+        `read` is a dict, the residual stream at the last position of every layer in `read_layers`
+        is written to it, after the edit."""
         c = copy.deepcopy(cache)
         hooks = []
         if edit is not None:
@@ -85,6 +87,11 @@ class LM:
                 h = out[0] if isinstance(out, tuple) else out
                 h[0, rows] = fn(h[0, rows].float()).to(h.dtype)
             hooks.append(self.layers[layer].register_forward_hook(hook))
+        for l in (read_layers or []):
+            def grab(module, inp, out, l=l):
+                h = out[0] if isinstance(out, tuple) else out
+                read[l] = h[0, -1:].float().clone()
+            hooks.append(self.layers[l].register_forward_hook(grab))
         try:
             out = self._decoder()(ids.to(self.device), past_key_values=c, use_cache=True)
         finally:
