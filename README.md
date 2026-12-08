@@ -118,7 +118,7 @@ float16.
 |---|---|---|---|
 | collect, representative | 4 HMMs × 10 sequences of 20,000 tokens, 32 layers, 4 splits, 22 null fits | 0.6 (51 s per sequence) | measured |
 | intervene, representative | 40 sequences × 3 positions × 17 layers × 3 values of k × 3 conditions × 4 edit rules | 2.8 (255 s per sequence) | measured |
-| collect, other 36 HMMs | 360 sequences | 5.1 | estimated from the measured collect time |
+| collect, other 36 HMMs | 360 sequences | 5.1 | measured, 51 s per sequence |
 
 The probes are fit through the smaller Gram matrix of the training rows, which gives the same
 weights as the pseudo-inverse of the design matrix (largest difference 2e-6 in R² on the runs
@@ -143,19 +143,20 @@ tests/                  CPU tests of the HMM, probe, and edit code
 
 ## Results
 
-`REPORT.md` presents the results on the representative parametrization of each family (Qwen3.5-4B,
-10 sequences of 20,000 letters per HMM, analysis on the last 5,000 positions): the four processes
-and their belief sets, the prediction against the k-HMM baselines, the probes under four splits
-against their null distributions, the geometry of the activations, and the edits. The tables are
+`REPORT.md` presents the results for Qwen3.5-4B, with 10 sequences of 20,000 letters per HMM and
+the analysis on the last 5,000 positions: the four processes and their belief sets, the prediction
+against the k-HMM baselines, the probes under four splits against their null distributions, the
+geometry of the activations, the comparison with Table 3 of the paper over all 40 HMMs, and the
+edits. The edits and the figures of single sequences use the representative parametrization of
+each family. The tables are
 written by `python run.py --stage figures` to `results/Qwen3.5-4B/tables_report.md`, and the
 figures to `results/Qwen3.5-4B/figures/`.
 
 | Claim | Result on the representative HMMs |
 |---|---|
-| C1 | Met. The model KL is below the 1-HMM KL by a factor of 4.6 to 9.8, with matched orders k* of 4.3 to 9.0 letters |
-| C2 | Met for Mess3, Wing, and Strata (peak R² 0.983, 0.991, and 0.976 under the random split, against 0.987, 0.993, and 0.995). Not met for Arch (0.816 against 0.908). Under the blocked split the peak R² is 0.978, 0.979, 0.968, and 0.626, and all circular-shift null values are below zero |
+| C1 | Met. The model KL is below the 1-HMM KL for all 40 HMMs, with median matched orders k* of 3.5 to 4.2 letters per family |
+| C2 | Met. The median peak R² over the 10 parametrizations under the random split is 0.984, 0.889, 0.993, and 0.995 (Mess3, Arch, Wing, Strata), against 0.987, 0.908, 0.993, and 0.995 in the paper. Under the blocked split the medians are 0.979, 0.845, 0.986, and 0.988, and all circular-shift null values are below zero |
 | C3 | Met for the past conditions. Patching gives 0.008 nats to the target against 0.313 nats to the true belief over 120 positions. The random control gives 0.186 against 0.220 nats under patching and 0.210 against 0.211 nats under steering |
 
-The paper values are medians over 10 parametrizations per family, and the values above come from
-one parametrization per family. The raw files of the first run, which used one measurement position
+The C3 values come from the representative parametrization of each family. The raw files of the first run, which used one measurement position
 per sequence and no circular-shift null, are kept in `results/Qwen3.5-4B/run1/`.

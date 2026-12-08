@@ -348,7 +348,8 @@ def fig_probes(figs: Path, pr: pd.DataFrame, nl: pd.DataFrame, kl: pd.DataFrame,
                      f"{fmt_ci(kstar_r2)} |")
     lines.append("")
     # Layer 0 under the two splits, which shows how much the random split gains from neighbouring rows.
-    l0 = pr[pr.layer == 0].groupby("family")[["r2_random", "r2_blocked", "r2_contiguous"]].mean()
+    rep = pr.apply(lambda r: r.param == configs.FAMILIES[r.family].label(configs.FAMILIES[r.family].representative), axis=1)
+    l0 = pr[(pr.layer == 0) & rep].groupby("family")[["r2_random", "r2_blocked", "r2_contiguous"]].mean()
     lines += ["Layer 0, mean over sequences of the representative HMM:", "",
               l0.round(3).to_markdown(), ""]
     fig.tight_layout()
@@ -427,6 +428,82 @@ def fig_geometry(d: Path, figs: Path, pr: pd.DataFrame):
     fig.tight_layout()
     fig.savefig(figs / "fig5_layers.png", dpi=170)
     plt.close(fig)
+
+
+# ---------------------------------------------------------------- figure 8
+def fig_all_hmms(figs: Path, pr: pd.DataFrame, nl: pd.DataFrame, kl: pd.DataFrame, lines: list):
+    """One value per HMM (family and parametrization), the statistic of Table 3 of the paper: the
+    R² of each layer is averaged over the sequences, and the peak is the maximum over layers."""
+    splits = ["r2_random", "r2_contiguous", "r2_heldout_seq", "r2_blocked"]
+    per = pr.groupby(["family", "param", "layer"])[splits].mean().groupby(["family", "param"]).max()
+    cs = nl[nl.null == "circular_shift"].groupby(["family", "param"]).r2_blocked.max().rename("null_max")
+    k = kl.copy()
+    k["kstar"] = k.apply(matched_order, axis=1)
+    kk = k.groupby(["family", "param"]).agg(kl_model=("kl_model", "mean"), kl_1hmm=("kl_1hmm", "mean"),
+                                            kstar=("kstar", "median"))
+    per = per.join(cs).join(kk).reset_index()
+
+    # The y axis of the R² panels is broken at 0.55: the model values sit near 1 and the null values
+    # lie below zero, and one linear axis would compress the model values into a line.
+    fig = plt.figure(figsize=(14, 9.5))
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.9, 1], hspace=0.38)
+    r2_gs = outer[0].subgridspec(2, 4, height_ratios=[1.2, 0.7], hspace=0.06)
+    kl_gs = outer[1].subgridspec(1, 4)
+    axes = np.array([[fig.add_subplot(r2_gs[i, c]) for c in range(4)] for i in range(2)]
+                    + [[fig.add_subplot(kl_gs[0, c]) for c in range(4)]])
+    lines += ["## All parametrizations", "",
+              "One value per HMM: the R² of each layer averaged over its 10 sequences, then the maximum over "
+              "layers. Median over the 10 parametrizations of each family, with the range in brackets. Paper: "
+              "Table 3, Qwen3.5-4B, medians over the same 10 parametrizations. Circular-shift null: the largest "
+              "of the 200 null values of each HMM.", "",
+              "| Family | HMMs | Random | Paper | Contiguous | Paper | Held-out sequence | Paper | Blocked | "
+              "Circular-shift null, largest | KL model (nats) | KL 1-HMM (nats) | k* |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    rng_fmt = lambda x, d=3: f"{np.median(x):.{d}f} [{np.min(x):.{d}f}, {np.max(x):.{d}f}]"  # noqa: E731
+    for c, fname in enumerate(FAMS):
+        g = per[per.family == fname]
+        if g.empty:
+            continue
+        paper = configs.PAPER_R2_QWEN35_4B[fname]
+        groups = [g.r2_random, g.r2_contiguous, g.r2_heldout_seq, g.r2_blocked, g.null_max]
+        labs = ["random", "contiguous", "held-out seq.", "blocked", "circular shift" + chr(10) + "(largest)"]
+        top, bot = axes[0, c], axes[1, c]
+        strip(top, groups, labs, [ALT, ALT, ALT, MODEL, NULL], s=14, alpha=0.8)
+        strip(bot, groups, labs, [ALT, ALT, ALT, MODEL, NULL], s=14, alpha=0.8, floor=-3)
+        for ax in (top, bot):
+            ax.axvspan(3.5, 4.5, color="#f3f3f3", zorder=0)
+        for i, v in enumerate(paper):
+            top.plot([i - 0.3, i + 0.3], [v, v], color="#ec4647", lw=1.5, zorder=5)
+        top.set_ylim(0.55, 1.01)
+        bot.set_ylim(-3.05, 0.55)
+        top.spines["bottom"].set_visible(False)
+        top.tick_params(axis="x", bottom=False, labelbottom=False)
+        top.set_title(f"{fname} ({len(g)} HMMs)")
+        if c == 0:
+            top.set_ylabel("peak R² per HMM" + chr(10) + "(red: paper median)")
+            bot.set_ylabel("peak R² per HMM," + chr(10) + "continued")
+        ax = axes[2, c]
+        for _, r in g.iterrows():
+            ax.plot([0, 1], [r.kl_model, r.kl_1hmm], color="#bbbbbb", lw=0.8, zorder=1)
+        ax.scatter(np.zeros(len(g)), g.kl_model, color=MODEL, s=16, zorder=3, label="model")
+        ax.scatter(np.ones(len(g)), g.kl_1hmm, color=NULL, s=16, zorder=3, label="1-HMM baseline")
+        ax.set_yscale("log")
+        ax.set_xlim(-0.5, 1.5)
+        ax.set_xticks([0, 1])
+        ax.set_xticklabels(["model", "1-HMM"])
+        ax.set_title(f"k* median {np.median(g.kstar):.1f} (range {g.kstar.min():.1f} to {g.kstar.max():.1f})",
+                     fontsize=8, color="#666666")
+        if c == 0:
+            ax.set_ylabel("mean KL per HMM (nats)")
+        lines.append(f"| {fname} | {len(g)} | {rng_fmt(g.r2_random)} | {paper[0]:.3f} | {rng_fmt(g.r2_contiguous)} | "
+                     f"{paper[1]:.3f} | {rng_fmt(g.r2_heldout_seq)} | {paper[2]:.3f} | {rng_fmt(g.r2_blocked)} | "
+                     f"{rng_fmt(g.null_max, 2)} | {rng_fmt(g.kl_model, 4)} | {rng_fmt(g.kl_1hmm, 4)} | "
+                     f"{rng_fmt(g.kstar, 1)} |")
+    lines.append("")
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.95, bottom=0.05)
+    fig.savefig(figs / "fig8_all_hmms.png", dpi=170)
+    plt.close(fig)
+    per.to_csv(figs.parent / "per_hmm.csv", index=False)
 
 
 # ---------------------------------------------------------------- figures 6 and 7
@@ -532,13 +609,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", default="Qwen/Qwen3.5-4B")
     ap.add_argument("--out", default="results")
-    ap.add_argument("--only", nargs="*", default=None, help="subset of: processes prediction probes geometry edits")
+    ap.add_argument("--only", nargs="*", default=None, help="subset of: processes prediction probes all geometry edits")
     args = ap.parse_args(argv)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     d = Path(args.out) / args.model.split("/")[-1]
     figs = d / "figures"
     figs.mkdir(parents=True, exist_ok=True)
-    want = set(args.only or ["processes", "prediction", "probes", "geometry", "edits"])
+    want = set(args.only or ["processes", "prediction", "probes", "all", "geometry", "edits"])
     lines = [f"# Report tables for {args.model}", ""]
     if "processes" in want:
         fig_processes(figs)
@@ -547,6 +624,8 @@ def main(argv=None):
         fig_prediction(d, figs, kl, lines)
     if "probes" in want and not pr.empty:
         fig_probes(figs, pr, nl, kl, lines)
+    if "all" in want and not pr.empty:
+        fig_all_hmms(figs, pr, nl, kl, lines)
     if "geometry" in want and not pr.empty:
         fig_geometry(d, figs, pr)
     ivf = d / "interventions_representative.csv"

@@ -1,8 +1,9 @@
 # Belief states of hidden Markov models in the residual stream of Qwen3.5-4B
 
 Report of the reproduction of Balcells et al. (2026), *Large Language Models Develop Belief State
-Geometry In-Context* ([arXiv:2609.17376](https://arxiv.org/abs/2609.17376)), on the representative
-parametrization of each of the four HMM families. The repository README describes the code, the
+Geometry In-Context* ([arXiv:2609.17376](https://arxiv.org/abs/2609.17376)), on the four HMM
+families. Sections 3 to 7 and 9 use the representative parametrization of each family, and
+Section 8 uses all ten parametrizations of each family. The repository README describes the code, the
 differences from the paper, and the commands. All numbers below come from
 `results/Qwen3.5-4B/tables_report.md`, written by `python run.py --stage figures`.
 
@@ -205,7 +206,52 @@ clusters and leave the simplex for Arch, Wing, and Strata. From layer 2 (Mess3, 
 (Wing, Arch) onward the decoded points take the shape of the true belief set and change little
 with depth.
 
-## 8. Editing the belief in the residual stream
+## 8. All forty HMMs
+
+Sections 5 to 7 use one parametrization per family, while Table 3 of the paper reports the median
+over the ten parametrizations of each family. To compare with the paper on its own statistic, the
+prediction and the probes were measured on all 40 HMMs (10 sequences each, 400 sequences). For each
+HMM, the R² of each layer is averaged over the 10 sequences, and the peak R² is the maximum over
+layers. The null of each HMM is the largest of its 200 circular-shift values.
+
+![All parametrizations](results/Qwen3.5-4B/figures/fig8_all_hmms.png)
+
+Figure 8 shows one point per HMM. The upper panels show the peak R² under the four splits and the
+null, with the paper medians in red and a break in the y axis at 0.55. The lower panels connect the
+KL of the model to the KL of the 1-HMM baseline for each HMM.
+
+| Family | Random | Paper | Contiguous | Paper | Held-out sequence | Paper | Blocked | Circular-shift null, largest |
+|---|---|---|---|---|---|---|---|---|
+| Mess3 | 0.984 [0.937, 0.996] | 0.987 | 0.979 [0.920, 0.995] | 0.982 | 0.976 [0.899, 0.995] | 0.977 | 0.979 [0.918, 0.995] | −1.15 [−31.90, −0.83] |
+| Arch | 0.889 [0.827, 0.923] | 0.908 | 0.841 [0.647, 0.893] | 0.848 | 0.833 [0.635, 0.897] | 0.831 | 0.845 [0.599, 0.902] | −1.08 [−1.65, −0.80] |
+| Wing | 0.993 [0.992, 0.996] | 0.993 | 0.986 [0.962, 0.994] | 0.987 | 0.986 [0.980, 0.994] | 0.986 | 0.986 [0.964, 0.995] | −2.24 [−8.24, −1.95] |
+| Strata | 0.995 [0.960, 0.999] | 0.995 | 0.987 [0.835, 0.997] | 0.989 | 0.984 [0.898, 0.995] | 0.982 | 0.988 [0.862, 0.998] | −9.11 [−11.20, −1.38] |
+
+Peak R², median over the 10 parametrizations of each family with the range in brackets. Paper:
+Table 3, Qwen3.5-4B.
+
+| Family | KL model (nats) | KL 1-HMM (nats) | k* |
+|---|---|---|---|
+| Mess3 | 0.0181 [0.0173, 0.0230] | 0.1197 [0.0500, 0.2389] | 4.2 [2.5, 4.8] |
+| Arch | 0.0145 [0.0138, 0.0172] | 0.0413 [0.0260, 0.0791] | 3.6 [2.2, 9.0] |
+| Wing | 0.0117 [0.0073, 0.0126] | 0.0442 [0.0220, 0.1020] | 3.5 [1.9, 7.4] |
+| Strata | 0.0151 [0.0130, 0.0167] | 0.0537 [0.0303, 0.1074] | 3.6 [1.9, 6.5] |
+
+Mean KL per HMM and median matched order per HMM, median over the 10 parametrizations with the range
+in brackets.
+
+The medians of this reproduction lie within 0.02 of the paper medians for all twelve pairs of family
+and split, with the largest difference for Arch under the random split (0.889 against 0.908). The
+KL of the model is below the KL of the 1-HMM baseline for all 40 HMMs. The lowest blocked R² of any
+HMM (0.599) lies above the largest circular-shift null value of any HMM (−0.80).
+
+The representative parametrization of Arch, with the parameter 0.99, has the lowest R² of its
+family under every split, and its matched order (9.0) is the highest of its family. Across the
+parametrizations of Arch from 0.90 to 0.99, the random-split R² falls from 0.92 to 0.83 and the
+matched order rises from 2.2 to 9.0. The difference from the paper for Arch in Section 6 therefore
+comes from the choice of the parametrization, and the family median agrees with the paper.
+
+## 9. Editing the belief in the residual stream
 
 ### Question and method
 
@@ -296,18 +342,18 @@ the activations vary with the belief, and the prediction follows an edit along t
 The probe-direction edit overshoots the readout by a factor of 10 or more, and an edit scaled to
 place the readout exactly at the target was not run.
 
-## 9. Summary
+## 10. Summary
 
-| Claim of the paper | Criterion of this reproduction | Result on the representative HMMs |
+| Claim of the paper | Criterion of this reproduction | Result |
 |---|---|---|
-| C1. The in-context prediction is closer to the true next-letter probabilities than the 1-HMM baseline in all four families | Mean KL of the model below the 1-HMM KL in every family, 10 sequences | Met. The model KL is below the 1-HMM KL by a factor of 4.6 to 9.8, and the matched order k* lies between 4.3 and 9.0 letters |
-| C2. The belief is linearly decodable with high R² at the peak layer, far above the controls | Peak R² under the random split within 0.03 of the paper value, and control R² below 0.1 | Met for Mess3, Wing, and Strata (differences of −0.002 to −0.019). Not met for Arch (0.816 against 0.908). All null values are below zero |
+| C1. The in-context prediction is closer to the true next-letter probabilities than the 1-HMM baseline in all four families | Mean KL of the model below the 1-HMM KL in every family, 10 sequences | Met. The model KL is below the 1-HMM KL for all 40 HMMs. On the representative HMMs the factor is 4.6 to 9.8, and the median matched order per family is 3.5 to 4.2 letters over all 40 HMMs |
+| C2. The belief is linearly decodable with high R² at the peak layer, far above the controls | Median peak R² over the 10 parametrizations under the random split within 0.03 of the paper value, and control R² below 0.1 | Met for all four families (differences of 0.000 to −0.019, Section 8). The contiguous and held-out-sequence medians also lie within 0.01 of the paper. All null values are below zero. The representative Arch HMM alone gives 0.816 against 0.908 |
 | C3. Patching and steering in the final third of the layers move the prediction toward the injected belief, and the random control does not | KL to the target below the KL to the true belief at k = 10 in the past-inconsistent condition, and no such drop for the random control | Met for the past conditions (patch 0.008 against 0.313 nats, 120 positions). The random control shows a smaller drop under patching (0.186 against 0.220 nats) and none under steering (0.210 against 0.211 nats) |
 
 Under the blocked split, which removes the near copies of each test position from the training set,
-the peak R² stays within 0.02 of the random split for Mess3, Wing, and Strata, and drops from 0.816
-to 0.626 for Arch. Every model value lies above the largest of the 200 circular-shift null values
-of its family. For Wing and Strata the probe R² is above the R² of the belief of an ideal observer
+the median peak R² over the 10 parametrizations stays within 0.01 of the random split for Mess3,
+Wing, and Strata, and drops from 0.889 to 0.845 for Arch. The blocked R² of every one of the 40 HMMs
+lies above the largest circular-shift null value of any HMM. For Wing and Strata the probe R² is above the R² of the belief of an ideal observer
 with the model's own memory k*. For Mess3 most of the R² is available from the last four letters,
 and for Arch the probe and the k*-HMM belief have overlapping intervals. Edits along the embedding
 of the belief move the prediction to the injected belief, and edits along the probe direction move
@@ -315,7 +361,7 @@ the readout without moving the prediction.
 
 | Limit | Consequence |
 |---|---|
-| One parametrization per family, 10 sequences each | The paper values are medians over 10 parametrizations, so each comparison sets one parametrization against a median. The 36 other parametrizations are being collected |
+| Edits and geometry on one parametrization per family | The edits (30 positions per family) and the figures of Sections 3 to 7 use the representative HMM, and for Arch this HMM has the lowest R² of its family |
 | One model, Qwen3.5-4B | The matched orders of the paper are reported for Qwen3.5-9B and are not compared |
 | Ordinary least squares with 2,560 inputs and 1,000 training positions | The probe interpolates the training positions, and its null R² lies far below zero. Null values are comparable with the model values only under the same split and layer |
 | k-HMM beliefs enter without a fit | The comparison with the k-HMM belief bounds what the last k letters determine and does not identify which letters the model uses |
