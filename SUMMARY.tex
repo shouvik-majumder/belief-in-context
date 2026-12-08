@@ -1,0 +1,123 @@
+\documentclass[10pt]{article}
+\usepackage[letterpaper,margin=0.7in,top=0.6in,bottom=0.6in]{geometry}
+\usepackage{titlesec}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\intextsep}{6pt}
+\usepackage{graphicx,booktabs,amsmath,hyperref,caption,microtype}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+\newcommand{\figdir}{results/Qwen3.5-4B/figures}
+
+\begin{document}
+
+{\large\bfseries Belief states of hidden Markov models in the residual stream of Qwen3.5-4B}\\[2pt]
+{\small Reproduction of Balcells et al.\ (2026), \emph{Large Language Models Develop Belief State
+Geometry In-Context}, \href{https://arxiv.org/abs/2609.17376}{arXiv:2609.17376}. Full report with
+all figures: \texttt{REPORT.md}. Differences from the paper: \texttt{README.md}.}
+
+\subsection*{Question and setup}
+
+A model that predicts letters emitted by a hidden Markov model (HMM) can do so optimally only by
+tracking the belief state, the posterior over hidden states given the letters seen so far. Three
+questions were tested on Qwen3.5-4B without fine-tuning: how well the model predicts the next letter
+in context, whether the belief state is a linear function of the residual stream, and whether the
+model uses that linear representation to predict. The paper defines four HMM families (Mess3, Arch,
+Wing, and Strata) with ten parametrizations each. For each of the 40 HMMs, 10 sequences of 20,000
+letters were sampled and fed to the model as space-separated capitals, and all measurements use the
+last 5,000 positions. The true belief and the true next-letter probabilities follow exactly from
+the HMM.
+
+\subsection*{Linear readout of the belief}
+
+An ordinary least squares probe maps the activations of one layer (2,560 dimensions) to the belief.
+Neighbouring positions carry nearly the same belief, so the random 20\,\% training split of the
+paper places a near copy of each test position in the training set. A blocked split was therefore
+added, which trains on one contiguous fifth of the window and leaves 100 positions out on each side.
+The null distribution is the R\textsuperscript{2} of the same probe at the same layer after a
+circular shift of the beliefs against the activations by 500 to 4,500 positions, which keeps the
+slow dynamics of both series and removes their alignment (20 shifts per sequence, 200 per HMM).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{\figdir/summary_readout.pdf}
+\caption{Readout. \textbf{a}, True beliefs of 2,500 positions of one sequence per family (seed 0
+of the representative parametrization), coloured by the belief. Arch has four states and is shown
+as a projection of the tetrahedron. \textbf{b}, Beliefs of the same positions decoded from the peak
+layer by probes fit on other folds of the blocked split, same colours. \textbf{c}, Peak
+R\textsuperscript{2} of every HMM (10 per family, each the maximum over layers of the mean over 10
+sequences) under the random and blocked splits, and the largest of the 200 circular-shift null
+values of each HMM. Red: median of the paper (Table 3). The y axis is broken at 0.55.}
+\end{figure}
+
+The decoded beliefs reproduce the corners and edges of the belief sets of all four families, with
+the fine structure blurred (Fig.~1a,b). Over the ten parametrizations of each family, the median
+peak R\textsuperscript{2} under the random split was 0.984, 0.889, 0.993, and 0.995 for Mess3,
+Arch, Wing, and Strata, against 0.987, 0.908, 0.993, and 0.995 in the paper. The contiguous and
+held-out-sequence splits of the paper agree within 0.01 for every family. Under the blocked split
+the medians were 0.979, 0.845, 0.986, and 0.988. The lowest blocked R\textsuperscript{2} of any of
+the 40 HMMs (0.60) lies above the largest null value of any HMM ($-0.80$, Fig.~1c). Within Arch,
+R\textsuperscript{2} falls steadily from 0.92 to 0.83 as the self-transition parameter rises from
+0.90 to 0.99, and the representative parametrization (0.99) has the lowest value of its family.
+
+\subsection*{Prediction and use of the representation}
+
+The k-HMM baseline is an ideal observer that knows the HMM and sees only the last k letters. The
+matched order k* is the memory at which this observer is as accurate as the model. For all 40 HMMs
+the model was more accurate than the observer of one letter, and the median k* per family lay
+between 3.5 and 4.2 letters, with a range of 1.9 to 9.0 over the HMMs (Fig.~2a).
+
+To test whether the model uses the decoded representation, the residual stream of one layer was
+replaced over the last 10 positions by the embedding of the belief of another sequence (patch), or
+shifted by the difference of the embeddings of that belief and the true belief (steer). The
+embedding is the least squares map from belief to activations. The prediction is scored by its KL
+divergence from the next-letter probabilities of the injected belief, at 3 positions in each of 10
+sequences of the representative HMM of each family (120 positions). Two further edits of the same
+norm test the direction: along the pseudo-inverse of the probe (probe direction), which is the
+smallest change of activations that moves the readout, and along a random direction.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{\figdir/summary_use.pdf}
+\caption{Prediction and edits. \textbf{a}, Mean KL of the k-HMM baseline against k for each of the
+40 HMMs (grey lines) and the KL of the model placed at its matched order k* (blue). \textbf{b},
+KL from the prediction to the injected belief against the edited layer, mean over 120 positions
+with 95\,\% bootstrap intervals, and the interquartile range and median of the unedited KL (grey).
+\textbf{c}, One point per position, edits averaged over layers 22 to 31. Shaded: the patch of a
+random Dirichlet belief, scored against the same target. \textbf{d}, Distance of the last-layer
+probe readout from the target against the KL to the target, per position. Two beliefs are at most
+2 apart in L1, so readouts right of the dotted line lie off the simplex.}
+\end{figure}
+
+Patching in the last third of the layers brought the prediction to 0.007 to 0.010 nats from the
+injected belief in every family, against 0.30 to 0.41 nats without an edit, and steering to 0.015
+to 0.027 nats (Fig.~2b,c). Patching a random belief reduced the KL to the target less (0.12 to 0.36
+nats), so the specific belief accounts for most of the effect. Edits along the probe direction moved
+the readout past the target and off the simplex, to an L1 distance of 9 to 30, while the prediction
+stayed at its unedited value (Fig.~2d). The random direction moved neither. At the norm of these
+edits, the prediction follows the direction of the belief embedding and does not follow the
+direction that the probe reads.
+
+\begin{center}\small
+\begin{tabular}{@{}p{0.33\textwidth}p{0.6\textwidth}@{}}
+\toprule
+Claim of the paper & Result \\
+\midrule
+C1. In-context prediction better than the 1-HMM baseline & Met for all 40 HMMs. Median k* of 3.5 to 4.2 letters per family. \\
+C2. Belief linearly decodable at high R\textsuperscript{2}, far above controls & Met. Family medians within 0.02 of Table 3 under all three splits of the paper. All null values below zero. \\
+C3. Patching and steering move the prediction to the injected belief & Met (120 positions). A random belief moves the prediction less. Probe-direction edits move the readout and leave the prediction unchanged. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The edits and the example sequences use one parametrization per family. One model was tested. The
+probe interpolates its 1,000 training positions with 2,560 inputs, so its null R\textsuperscript{2}
+lies far below zero, and null values are comparable with model values only at the same split and
+layer. An edit along the probe direction scaled to place the readout exactly on the target was not
+run.
+
+\end{document}

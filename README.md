@@ -136,8 +136,10 @@ scripts/00_smoke.py     pipeline check
 scripts/01_collect.py   prediction KL, probes, null distributions, per-position data (C1, C2)
 scripts/02_intervene.py patching, steering, the edit comparison, probe readouts (C3, extension)
 scripts/04_figures.py   figures and tables of REPORT.md
+scripts/05_summary_figures.py  the two figures of SUMMARY.pdf
 run.py                  entry point
 REPORT.md               results, from the question to the interventions
+SUMMARY.tex, SUMMARY.pdf  two-page summary of the findings (pdflatex SUMMARY.tex)
 tests/                  CPU tests of the HMM, probe, and edit code
 ```
 

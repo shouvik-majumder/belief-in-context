@@ -75,7 +75,7 @@ def simplex_xy(B: np.ndarray) -> np.ndarray:
     return B @ V
 
 
-def simplex_frame(ax, n: int, labels=None):
+def simplex_frame(ax, n: int, labels=None, fontsize=8):
     V = simplex_xy(np.eye(n))
     ax.plot(*np.vstack([V, V[:1]]).T, color="#bbbbbb", lw=0.8, zorder=0)
     if n == 4:
@@ -85,7 +85,7 @@ def simplex_frame(ax, n: int, labels=None):
     for i, v in enumerate(V):
         d = (v - c) / np.linalg.norm(v - c)
         ax.text(*(v + 0.07 * d), labels[i] if labels else f"s{i}", ha="center", va="center",
-                color=STATE_COLORS[i], fontsize=8)
+                color=STATE_COLORS[i], fontsize=fontsize)
     ax.set_aspect("equal")
     ax.axis("off")
 
