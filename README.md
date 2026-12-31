@@ -14,9 +14,9 @@ repository is not affiliated with the authors.
 
 A hidden Markov model (HMM) emits tokens while it moves between hidden states that are not
 observed. The belief state at a position is the posterior distribution over the hidden states
-given the tokens seen so far. It is the quantity that an optimal next-token predictor must track,
-and the set of belief states that a process can reach has a characteristic shape in the
-probability simplex.
+given the tokens seen so far. The optimal prediction of the next token is a linear function of
+the belief state, and the set of belief states that a process can reach has a characteristic shape
+in the probability simplex.
 
 Balcells et al. write 20,000 tokens sampled from an HMM into the context of a pretrained language
 model as space-separated letters (" F Q V F Q ..."), with no instruction and no fine-tuning. They
@@ -77,7 +77,7 @@ the change of the decoded belief and the change of the prediction are measured s
 | Precision and kernels | float16 | float16, with the reference PyTorch kernels for the linear-attention layers of Qwen3.5 unless `flash-linear-attention` is installed |
 | Probe split | Random 20 percent of the window | Random 20 percent as in the paper, and the blocked split of the extension |
 | Intervention measurement | One position per sequence, every layer | Three positions per sequence, every second layer and the last layer |
-| Section 6 (a), tuned lens, k-suffix and transfer probes | Reported | Not reproduced |
+| Section 6 (a), tuned lens, k-suffix probes, and transfer probes | Reported | Not reproduced |
 
 ## Installation
 
