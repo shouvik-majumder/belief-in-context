@@ -159,7 +159,7 @@ def fig_use(d: Path, figs: Path):
     plt.setp(ax.get_xticklabels(), rotation=40, ha="right", rotation_mode="anchor")
     letter(ax, "c", x=-0.3)
 
-    # d: did the edit move the decoded belief, and did it move the prediction?
+    # d: change of the decoded belief against change of the prediction after an edit.
     ax = axes[3]
     lc = late[late.condition == "past_inconsistent"].groupby(["family", "seed", "position", "rule"])[
         ["read_last_to_target", "kl_target"]].mean().reset_index()

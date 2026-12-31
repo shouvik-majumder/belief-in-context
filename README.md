@@ -18,9 +18,9 @@ given the tokens seen so far. It is the quantity that an optimal next-token pred
 and the set of belief states that a process can reach has a characteristic shape in the
 probability simplex.
 
-The paper writes 20,000 tokens sampled from an HMM into the context of a pretrained language model
-as space-separated letters (" F Q V F Q ..."), with no instruction and no fine-tuning. It then
-tests three statements on the last 5,000 positions of the sequence.
+Balcells et al. write 20,000 tokens sampled from an HMM into the context of a pretrained language
+model as space-separated letters (" F Q V F Q ..."), with no instruction and no fine-tuning. They
+test three statements on the last 5,000 positions of the sequence.
 
 1. The model predicts the next letter well in context. Its predictions are compared with those of
    the k-HMM baseline, which predicts from the belief computed on the last k tokens only.
@@ -46,7 +46,7 @@ The model is Qwen3.5-4B, one of the six models of the paper.
 
 Three additions use the same sequences and fits.
 
-The paper trains probes on a random 20 percent of the positions of one sequence. Beliefs at
+Balcells et al. train probes on a random 20 percent of the positions of one sequence. Beliefs at
 neighbouring positions are almost equal, so this split places near copies of the test positions in
 the training set. The blocked split trains on one contiguous fifth of the analysis window, tests on
 the rest after leaving out 100 positions on each side of the training block, and averages R² over
@@ -56,11 +56,11 @@ sequence), which keeps the slow changes of both series and removes their alignme
 k-HMM belief against the true belief, with no fit, gives the part of the belief that the last k
 tokens determine.
 
-The paper scores one measurement position per sequence. The intervention stage scores three
+Balcells et al. score one measurement position per sequence. The intervention stage scores three
 held-out positions spread over the window (option `--n_measure`), and records the KL from each
 target to the unedited prediction as the reference that an edit has to reduce.
 
-The paper's steering edit moves the activations along the embedding of the belief (the affine map
+The steering edit of the paper moves the activations along the embedding of the belief (the affine map
 from belief to activation). Two further edits change the residual stream by the same norm: along
 the rows of the pseudo-inverse of the probe (the smallest edit that changes the probe readout by
 the same amount), and along a random direction. After every edit the residual stream at the
@@ -105,7 +105,7 @@ Options of the stage scripts (`--model`, `--families`, `--scope`, `--n_seeds`, `
 file per sequence to `results/<model>/collect/`, so that the representative and the remaining HMMs
 can run separately.
 
-## GPU queue
+## Compute
 
 The runs reported under Results used the kernels of `flash-linear-attention` (with
 `triton-windows`) on one 24 GB GPU. The package `causal-conv1d` was not installed, so the
@@ -122,7 +122,7 @@ float16.
 
 The probes are fit through the smaller Gram matrix of the training rows, which gives the same
 weights as the pseudo-inverse of the design matrix (largest difference 2e-6 in R² on the runs
-above) at a fraction of the cost.
+above) at lower cost.
 
 ## Layout
 
@@ -138,7 +138,7 @@ scripts/02_intervene.py patching, steering, the edit comparison, probe readouts 
 scripts/04_figures.py   figures and tables of REPORT.md
 scripts/05_summary_figures.py  the two figures of SUMMARY.pdf
 run.py                  entry point
-REPORT.md               results, from the question to the interventions
+REPORT.md               full results with all figures and tables
 SUMMARY.tex, SUMMARY.pdf  two-page summary of the findings (pdflatex SUMMARY.tex)
 WRITEUP.md              write-up of the reproduction for the GEAR course
 slides/                 presentation slides (python slides/make_slides.py)
@@ -156,11 +156,10 @@ each family. The tables are
 written by `python run.py --stage figures` to `results/Qwen3.5-4B/tables_report.md`, and the
 figures to `results/Qwen3.5-4B/figures/`.
 
-| Claim | Result on the representative HMMs |
+| Claim | Result |
 |---|---|
 | C1 | Met. The model KL is below the 1-HMM KL for all 40 HMMs, with median matched orders k* of 3.5 to 4.2 letters per family |
 | C2 | Met. The median peak R² over the 10 parametrizations under the random split is 0.984, 0.889, 0.993, and 0.995 (Mess3, Arch, Wing, Strata), against 0.987, 0.908, 0.993, and 0.995 in the paper. Under the blocked split the medians are 0.979, 0.845, 0.986, and 0.988, and all circular-shift null values are below zero |
 | C3 | Met for the past conditions. Patching gives 0.008 nats to the target against 0.313 nats to the true belief over 120 positions. The random control gives 0.186 against 0.220 nats under patching and 0.210 against 0.211 nats under steering |
 
-The C3 values come from the representative parametrization of each family. The raw files of the first run, which used one measurement position
-per sequence and no circular-shift null, are kept in `results/Qwen3.5-4B/run1/`.
+The C3 values come from the representative parametrization of each family.

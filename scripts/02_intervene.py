@@ -87,7 +87,7 @@ def main(argv=None):
             torch.cuda.empty_cache()
 
             # Measurement positions: held-out window positions spread over the window, the last
-            # one first (the paper uses the last one only).
+            # one first (Balcells et al. use the last one only).
             held = np.sort(win[te])
             picks = np.unique(np.linspace(len(held) - 1, 0, args.n_measure, endpoint=False).astype(int))
             for i in held[picks]:

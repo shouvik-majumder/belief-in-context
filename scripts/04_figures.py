@@ -567,7 +567,7 @@ def fig_edits(figs: Path, iv: pd.DataFrame, lines: list):
     fig.savefig(figs / "fig6_edits.png", dpi=170)
     plt.close(fig)
 
-    # Figure 7: did the edit move the probe readout, and did it move the prediction?
+    # Figure 7: change of the probe readout against change of the prediction after an edit.
     fig, axes = plt.subplots(1, 4, figsize=(14, 3.6), sharey=True)
     lines += ["## Edit directions", "",
               "L1 distance between the belief read out by the last-layer probe and the target belief, after an "
