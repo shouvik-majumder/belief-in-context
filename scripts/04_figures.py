@@ -164,11 +164,11 @@ def fig_processes(figs: Path):
         P = T.sum(axis=0)                      # P(next state | state)
         E = hmm.emission_matrix(T)             # P(token | state)
         states = [f"s{i}" for i in range(n_s)]
-        for ax, A, xl, title in ((axes[r, 0], P, states, "state transition P(next | current)"),
-                                 (axes[r, 1], E, list(fam.letters), "emission P(letter | state)")):
+        for ax, A, xl, title in ((axes[r, 0], P, states, "state transition P(next | current),\nrounded to 3 decimals"),
+                                 (axes[r, 1], E, list(fam.letters), "emission P(letter | state),\nrounded to 3 decimals")):
             ax.imshow(A, cmap="Blues", vmin=0, vmax=1)
             for (i, j), v in np.ndenumerate(A):
-                txt = "0" if v == 0 else ("<.01" if v < 0.005 else f"{v:.2f}".rstrip("0").rstrip("."))
+                txt = "0" if v == 0 else f"{v:.3f}".rstrip("0").rstrip(".")  # three decimals
                 ax.text(j, i, txt, ha="center", va="center",
                         fontsize=7, color="white" if v > 0.6 else INK)
             ax.set_xticks(range(A.shape[1]))
