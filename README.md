@@ -140,6 +140,8 @@ scripts/05_summary_figures.py  the two figures of SUMMARY.pdf
 run.py                  entry point
 REPORT.md               results, from the question to the interventions
 SUMMARY.tex, SUMMARY.pdf  two-page summary of the findings (pdflatex SUMMARY.tex)
+WRITEUP.md              write-up of the reproduction for the GEAR course
+slides/                 presentation slides (python slides/make_slides.py)
 tests/                  CPU tests of the HMM, probe, and edit code
 ```
 
