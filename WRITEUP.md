@@ -10,6 +10,35 @@ added a stricter split between training and test positions for the probes, a nul
 the probe, and a comparison of steering along the directions in which the belief is written into the
 residual stream with steering along the readout directions of the probe and along random directions.
 
+## Motivation
+
+A pretrained language model can learn a pattern from its prompt with no change of its weights.
+This ability is called in-context learning. The behaviour of in-context learning is well
+characterized, and the representations inside the model that produce the behaviour are poorly
+understood. One theory describes in-context learning as Bayesian inference: the model infers the
+process that generated the prompt and predicts from this inference (Xie et al. 2022). A test of
+this theory inside the model needs a process for which the correct inference is known exactly at
+every position of the prompt. A hidden Markov model is such a process, and the correct inference is
+its belief state.
+
+Computational mechanics predicts that a system that predicts a hidden Markov model optimally
+represents the belief state, and Shai et al. (2024) found the belief state linearly encoded in the
+residual stream of small transformers trained on such data. Balcells et al. tested the prediction on
+six pretrained language models with no fine-tuning, and they conclude that their result is
+evidence, at the level of representations, that in-context learning approximates Bayesian
+prediction over a process that the model infers from the context.
+
+I chose the paper for its relevance to alignment. In this setting the model holds an estimate of a
+variable that appears neither in its input nor in its output. Monitoring what a model believes
+requires methods that read such an estimate and test whether the model uses it, and this setting
+allows both to be checked against a known answer.
+
+The reproduction follows three steps, and each step answers an objection to the step before it.
+The first step measures the prediction, because without accurate prediction there is no inference
+to explain. The second step measures the representation, because a rule on the last few letters can
+also predict accurately. The third step edits the representation, because a probe shows only that
+the belief state can be read, and an edit tests whether the model uses it.
+
 ## Background
 
 A hidden Markov model (HMM) moves between a small number of hidden states and emits one letter at
@@ -110,6 +139,9 @@ probe readout from the target belief state against the KL divergence to the targ
 
 ## Additions
 
+A probe can reach a high R² without a representation of the belief state for two reasons, and the
+first two additions each remove one of them.
+
 ### Blocked split
 
 The belief state changes slowly along a sequence, so neighbouring positions have nearly equal belief
@@ -121,7 +153,8 @@ within 0.01 of the random split, and Arch is lower by 0.04.
 
 ### Null distribution
 
-The null distribution is the R² of the same probe after the belief states are shifted in time
+The belief states and the activations both change slowly along a sequence, and two slowly changing
+series can be related by chance. The null distribution is the R² of the same probe after the belief states are shifted in time
 against the activations by 500 to 4,500 positions (200 shifts per HMM). The shift preserves the
 slow changes of both series and removes the alignment between them. All null values were below
 zero. The lowest R² of any of the 40 HMMs under the blocked split was 0.60, and the largest null
@@ -136,6 +169,14 @@ both with the norm of the steering edit. The edit along the probe direction move
 past the target, and the prediction of the model did not change (Figure 2d). The edit along the
 random direction changed neither the readout nor the prediction. At this norm, the prediction
 followed edits along the embedding and was unchanged by edits along the probe direction.
+
+## Implications
+
+In this controlled setting, a pretrained language model inferred the hidden state of a process from
+its prompt and predicted from that estimate. The estimate could be read and overwritten with linear
+maps. The comparison of edit directions shows that a probe locates where the belief state can be
+read, while the model predicts from the directions of the embedding, so a direction used for
+steering or monitoring has to be validated by its effect on the behaviour of the model.
 
 ## Differences from the paper
 
